@@ -23,7 +23,9 @@ def run(*args: str, text: str = "", env: dict[str, str] | None = None) -> tuple[
         cwd=Path(__file__).parent,  # The root has a folder with the name of the package
         env=os.environ | {"PYTHONUTF8": "1"} | (env or {}),
     )
-    return done.returncode, done.stdout.decode(), done.stderr.decode()
+    # Windows prints other line ends
+    out, err = (stream.decode().replace("\r\n", "\n") for stream in (done.stdout, done.stderr))
+    return done.returncode, out, err
 
 
 def test_help_and_version(capsys: pytest.CaptureFixture[str]) -> None:

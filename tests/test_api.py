@@ -4,6 +4,7 @@ import asyncio
 import gzip
 import hashlib
 import io
+import os
 import shutil
 from pathlib import Path
 from threading import get_ident
@@ -237,6 +238,7 @@ def test_download_checks_and_keeps(server: Server, tmp_path: Path) -> None:
         assert copy.size("en") == 0
         place = _models._place(copy.root, "core")
         place.write_bytes(bytes(len(place.read_bytes())))
+        os.utime(place, (0, 0))  # The clock of Windows is too slow to give it another time
         assert copy.size("en") == _models._PACKS["core"][1]
         await copy.download("en")
         assert content(copy, "core") == b"core " * 5000

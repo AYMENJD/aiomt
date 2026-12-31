@@ -203,15 +203,25 @@ def test_live_captions_keep_up() -> None:
     """Only the newest draft is translated, and no final caption is lost."""
     asked: list[str] = []
 
+    said_all: asyncio.Event
+
     async def slow(text: str) -> str:
         asked.append(text)
-        await asyncio.sleep(0.02)
+        await said_all.wait()
         return text.upper()
 
-    async def events() -> AsyncIterator[Bag]:
-        for index in range(1, 21):
+    async def quick(text: str) -> str:
+        asked.append(text)
+        return text.upper()
+
+    async def events(drafts: int) -> AsyncIterator[Bag]:
+        for index in range(1, drafts + 1):
             yield partial("word " * index)
-            await asyncio.sleep(0.002)
+            while not asked:  # The first draft is being translated while the others arrive
+                await asyncio.sleep(0)
+        said_all.set()
+        while len(asked) < min(drafts, 2):
+            await asyncio.sleep(0)
         yield partial("")
         yield final("one")
         yield Bag(kind="turn_score", score=1.0)
@@ -220,17 +230,18 @@ def test_live_captions_keep_up() -> None:
         yield Bag(kind="replace", text="one two three")
 
     async def scenario() -> None:
-        found = [caption async for caption in _speech._live(events(), slow, slow)]
+        nonlocal said_all
+        said_all = asyncio.Event()
+        found = [caption async for caption in _speech._live(events(20), slow, slow)]
         assert [c.text for c in found if c.final] == ["ONE", "TWO", "THREE"]
-        drafts = [c for c in found if not c.final]
-        assert 1 <= len(drafts) < 10
-        assert (drafts[0].heard, drafts[0].start) == ("word", 0.0)
+        assert asked == ["word", ("word " * 20).strip(), "one", "two", "three"]
+        assert (found[0].heard, found[0].start, found[0].final) == ("word", 0.0, False)
         asked.clear()
-        found = [caption async for caption in _speech._live(events(), slow, None)]
+        found = [caption async for caption in _speech._live(events(0), quick, None)]
         assert asked == ["one", "two", "three"]
         assert all(caption.final for caption in found)
 
-    asyncio.run(scenario())
+    asyncio.run(asyncio.wait_for(scenario(), 30))
 
 
 def test_live_captions_end_with_the_speech() -> None:
