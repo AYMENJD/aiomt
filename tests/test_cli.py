@@ -20,6 +20,7 @@ def run(*args: str, text: str = "", env: dict[str, str] | None = None) -> tuple[
         capture_output=True,
         timeout=60,
         check=False,
+        cwd=Path(__file__).parent,  # The root has a folder with the name of the package
         env=os.environ | {"PYTHONUTF8": "1"} | (env or {}),
     )
     return done.returncode, done.stdout.decode(), done.stderr.decode()

@@ -16,6 +16,6 @@ pip install --upgrade aiomt
 | [subtitles.py](subtitles.py) | Translates the subtitles of a film | `python subtitles.py en ar film.srt` |
 | [web.py](web.py) | A web server that sends a translation word by word | `uvicorn web:app` |
 
-The two bots need `pip install --pre "pytdbot[tdjson]"`. `captions.py` and `voicebot.py` listen with [aioasr](https://github.com/AYMENJD/aioasr): `pip install "aiomt[speech]"`, and `captions.py` also needs `pip install sounddevice`. The web server needs `pip install fastapi uvicorn`.
+The two bots need `pip install --pre "pytdbot[tdjson]"`. `captions.py` and `voicebot.py` listen with [aioasr](https://github.com/AYMENJD/aioasr): `pip install "aiomt[speech]"`, and `captions.py` also needs `pip install sounddevice`, and on Linux PortAudio (`apt install libportaudio2`). The web server needs `pip install fastapi uvicorn`.
 
 A language is downloaded the first time you use it. After that everything runs without the internet.
