@@ -1,0 +1,96 @@
+site_name: aiomt
+site_url: !ENV [SITE_URL, https://aiomt.pages.dev/]
+site_description: The documentation of aiomt, a fast, lightweight async translation library for Python.
+site_author: aiomt
+repo_url: https://github.com/AYMENJD/aiomt
+edit_uri: ""
+
+extra:
+  home_title: aiomt - Fast, private translation for Python
+  tagline: Translation, in async Python.
+
+docs_dir: pages
+
+theme:
+  name: null
+  custom_dir: theme
+  static_templates:
+    - 404.html
+
+hooks:
+  - hooks/home.py
+  - hooks/reference.py
+  - hooks/search.py
+  - hooks/social.py
+
+watch:
+  - hooks
+  - theme
+  - ../aiomt
+  - snippets
+
+plugins: []
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: "#"
+      permalink_title: Link to this section
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+
+validation:
+  nav:
+    omitted_files: warn
+    not_found: warn
+  links:
+    not_found: warn
+    anchors: warn
+    absolute_links: relative_to_docs
+    unrecognized_links: warn
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Installation: getting-started/installation.md
+      - Quickstart: getting-started/quickstart.md
+      - How it works: getting-started/how-it-works.md
+  - Guides:
+      - Overview: guides/index.md
+      - Texts:
+          - Formatted text: guides/html.md
+          - Streaming: guides/streaming.md
+          - Many texts: guides/many-texts.md
+          - Speech and subtitles: guides/speech.md
+          - Command line: guides/command-line.md
+      - Languages:
+          - Languages and dialects: guides/languages.md
+          - Tone and gender: guides/tone.md
+          - Models: guides/models.md
+      - Run it:
+          - Web server: guides/web.md
+          - Performance: guides/performance.md
+          - Small servers: guides/small-servers.md
+          - Errors: guides/errors.md
+      - Help:
+          - Recipes: guides/recipes.md
+  - API reference:
+      - Overview: reference/index.md
+      - Translation: reference/translation.md
+      - Translator: reference/translator.md
+      - Speech: reference/speech.md
+      - Options: reference/options.md
+      - Languages: reference/languages.md
+      - Models: reference/models.md
+      - Errors: reference/errors.md
+
+not_in_nav: |
+  /brand.md

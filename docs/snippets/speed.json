@@ -1,0 +1,64 @@
+{
+  "machine": "a laptop with an Intel Core i5-12450H",
+  "setups": [
+    {
+      "id": "all",
+      "name": "Default settings",
+      "note": "12 threads",
+      "speed": 969,
+      "message": 28
+    },
+    {
+      "id": "four",
+      "name": "Four cores",
+      "note": "4 threads",
+      "speed": 712,
+      "message": 25
+    },
+    {
+      "id": "one",
+      "name": "One core",
+      "note": "AVX2 and VNNI",
+      "speed": 246,
+      "message": 57
+    },
+    {
+      "id": "avx",
+      "name": "One core",
+      "note": "without VNNI",
+      "speed": 171,
+      "message": 86
+    },
+    {
+      "id": "sse",
+      "name": "One core",
+      "note": "without AVX2",
+      "speed": 81,
+      "message": 179
+    }
+  ],
+  "engine": [
+    {
+      "name": "1 thread",
+      "ours": 9.8,
+      "original": 74.4
+    },
+    {
+      "name": "4 threads",
+      "ours": 4.4,
+      "original": 37.9
+    }
+  ],
+  "values": {
+    "message": "28",
+    "message_fast": "18",
+    "message_one": "57",
+    "busy": "97",
+    "busy_one": "0.35",
+    "load": "40",
+    "memory": "190",
+    "memory_one": "120",
+    "delay": "11",
+    "report": "System                           Linux x86_64\nProcessor                        Intel Core i5-12450H (12 CPUs, avx-vnni)\nPython                           3.13.5\nLanguages                        en to ar\nModel load                       40 ms\nChat message                     28 ms\nChat message, beam=1             18 ms\nChat message during a long text  97 ms\nLong text, 1 thread              247 words/s\nLong text, 12 threads (default)  969 words/s\nLongest event loop delay         11 ms\nPeak memory                      188 MB"
+  }
+}

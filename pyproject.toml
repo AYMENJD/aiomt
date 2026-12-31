@@ -1,0 +1,96 @@
+[build-system]
+requires = ["maturin>=1.10,<2"]
+build-backend = "maturin"
+
+[project]
+name = "aiomt"
+dynamic = ["version"]
+description = "Fast, private async translation for Python. 82 languages in any direction, no GPU and no API key needed."
+readme = { file = "README.md", content-type = "text/markdown" }
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE", "aiomt/rust/vendor/tinytranslate/LICENSE"]
+authors = [{ name = "AYMEN A", email = "let.me.code.safe@gmail.com" }]
+keywords = [
+    "translation",
+    "translate",
+    "machine-translation",
+    "translator",
+    "nmt",
+    "arabic",
+    "telegram",
+    "offline",
+    "asyncio",
+    "tinytranslate",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Programming Language :: Rust",
+    "Framework :: AsyncIO",
+    "Topic :: Text Processing :: Linguistic",
+    "Topic :: Software Development :: Libraries",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Source = "https://github.com/AYMENJD/aiomt"
+Tracker = "https://github.com/AYMENJD/aiomt/issues"
+Documentation = "https://aiomt.pages.dev"
+
+[project.optional-dependencies]
+speech = ["aioasr>=0.4"]
+
+[project.scripts]
+aiomt = "aiomt.__main__:main"
+
+[dependency-groups]
+test = ["pytest>=8"]
+docs = ["griffe>=2", "properdocs", "pygments", "pymdown-extensions"]
+
+[tool.maturin]
+manifest-path = "aiomt/rust/Cargo.toml"
+module-name = "aiomt._native"
+locked = true
+strip = true
+include = [
+    { path = "aiomt/rust/vendor/tinytranslate/UPSTREAM", format = "sdist" },
+    { path = "tests/**/*", format = "sdist" },
+]
+exclude = [{ path = "aiomt/rust/**/*", format = "wheel" }]
+
+[tool.cibuildwheel]
+build-verbosity = 1
+build-frontend = "build[uv]"
+build = "cp310-*"
+archs = ["native"]
+test-groups = ["test"]
+test-command = "python -m pytest -q {project}/tests"
+
+[tool.cibuildwheel.linux]
+before-all = "bash .github/workflows/install-rust.sh"
+manylinux-x86_64-image = "manylinux2014"
+manylinux-aarch64-image = "manylinux2014"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"docs/**" = ["E501"]
+"docs/snippets/*" = ["I001"]
+"examples/*" = ["I001"] # aiomt is a third-party package for the reader

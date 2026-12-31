@@ -1,0 +1,6 @@
+# Windows runners would check scripts out with CRLF, which bash cannot run
+* text=auto eol=lf
+
+# Only the library counts for the languages that GitHub shows
+docs/** -linguist-detectable
+tests/** -linguist-detectable

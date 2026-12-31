@@ -1,0 +1,37 @@
+https://github.com/dkaraush/tinytranslate
+7a5531ca12c0712394664dd7dc9f94d888c9a6c5
+
+Files changed here: src/kernels.rs, src/lib.rs, src/model.rs, src/par.rs,
+src/tg_html.rs, src/markup.rs, src/x86.rs
+src/markup.rs and src/x86.rs are written anew, the others are patched.
+
+1. Integer kernels for x86-64 (src/x86.rs, src/kernels.rs)
+   Upstream unpacks the weights to f32 on x86-64 and multiplies those, unless a setting says
+   otherwise. All weight products now run on 8-bit activations, as on ARM, with kernels for
+   SSE4.1, AVX2, AVX-VNNI and AVX-512 VNNI. Attention, half floats, norms, softmax, SwiGLU and
+   the search over the vocabulary use the same registers. The processor is asked at run time.
+   TINYTRANSLATE_KERNEL takes f32, scalar, sse, avx2, avxvnni and avx512.
+   Tests: every kernel against its plain definition.
+2. A correct fast exp (src/kernels.rs)
+   The polynomial had the coefficients of a cut off Taylor series: its error was 8.5e-5 where
+   the comment promised 2e-7. New coefficients, error 1.7e-7. This one is for all processors.
+3. The next weights are fetched ahead of time (src/x86.rs).
+4. A text is encoded once (src/lib.rs)
+   Splitting a text into parts already encodes them, so the parts keep their tokens.
+5. Parts and progress (src/lib.rs, src/model.rs)
+   Translator::chunks and translate_chunk let a program spread a text over threads, stop it
+   between two tokens, and show the words that no longer change.
+6. Translator::from_parts: encoders and decoders are shared between pairs of languages
+   (src/lib.rs).
+7. The number of threads can change between two tokens (src/par.rs)
+   par::limit sets it. par::Balance also lowers it while other programs hold up the team, which
+   made a translation on 4 busy cores slower than on one thread.
+8. kernel_name() names the code picked for the processor (src/kernels.rs).
+9. HTML in, valid HTML out (src/markup.rs, src/tg_html.rs, src/lib.rs)
+   Upstream put tags into slots with search and replace, and returned what the model made of
+   them. In 7 to 10 of 100 sentences with random tags that was broken HTML. Now the text is
+   parsed: other names of a tag, attributes in any form, entities, blocks, media, formulas and
+   code are understood, with everything that Telegram's rich messages have. On the way back
+   every tag gets its partner, so the result is always well formed.
+
+This folder is a copy of the source with these changes. The weights are not part of it.

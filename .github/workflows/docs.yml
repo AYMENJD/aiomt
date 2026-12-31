@@ -1,0 +1,47 @@
+name: Build and deploy docs
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install docs tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --group docs
+      - name: Build
+        run: properdocs build --strict -f docs/properdocs.yml
+      - name: Choose the deployment branch
+        id: deploy
+        if: vars.CLOUDFLARE_PROJECT != ''
+        run: |
+          version=$(python -c 'import tomllib; print(tomllib.load(open("aiomt/rust/Cargo.toml", "rb"))["package"]["version"])')
+          branch=main
+          if [[ "$version" =~ [a-z] ]]; then
+            branch=beta
+          fi
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+      - name: Upload documentation
+        uses: actions/upload-artifact@v6
+        with:
+          name: documentation
+          path: docs/site
+      - name: Deploy to Cloudflare Pages
+        if: vars.CLOUDFLARE_PROJECT != ''
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy docs/site --project-name=${{ vars.CLOUDFLARE_PROJECT }} --branch=${{ steps.deploy.outputs.branch }}
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,227 @@
+name: Build and Publish Wheels
+
+on:
+  workflow_dispatch:
+  push:
+    branches: # Without this line every tag would start it too
+      - main
+    # Only for a new version, which the first job checks.
+    paths:
+      - aiomt/rust/Cargo.toml
+
+env:
+  USING_PYTHON_VERSION: "3.14"
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.version.outputs.build }}
+      release_tag: ${{ steps.release_tag.outputs.name }}
+      prerelease: ${{ steps.release_tag.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check for a new version
+        id: version
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          version() { python3 -c 'import sys, tomllib; print(tomllib.loads(sys.stdin.read())["package"]["version"])'; }
+          new=$(version < aiomt/rust/Cargo.toml)
+          build=true
+          if [[ "$GITHUB_EVENT_NAME" == push && "$BEFORE" =~ ^0+$ ]]; then
+            build=false
+            echo "This is the first push, start the workflow by hand to release $new." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            git fetch --no-tags --depth=1 origin "$BEFORE"
+            old=$(git show "$BEFORE:aiomt/rust/Cargo.toml" | version)
+            if [[ "$old" == "$new" ]]; then
+              build=false
+              echo "The version is still $new, so there is nothing to release." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+      - name: Check release tag
+        id: release_tag
+        if: steps.version.outputs.build == 'true'
+        shell: bash
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("aiomt/rust/Cargo.toml", "rb"))["package"]["version"])')
+          tag="v$version"
+          ref="refs/tags/$tag"
+          git check-ref-format "$ref"
+          echo "name=$tag" >> "$GITHUB_OUTPUT"
+          if [[ "$version" =~ [a-z] ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version."
+            exit 1
+          fi
+          remote_tag=$(git ls-remote --refs origin "$ref")
+          if [[ -n "$remote_tag" ]]; then
+            git fetch --no-tags origin "$ref"
+            tagged_commit=$(git rev-parse 'FETCH_HEAD^{commit}')
+            if [[ "$tagged_commit" != "$GITHUB_SHA" ]]; then
+              echo "::error::Tag $tag already points to $tagged_commit."
+              exit 1
+            fi
+          fi
+
+  test:
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    uses: ./.github/workflows/tests.yml
+
+  build:
+    name: ${{ matrix.name }}
+    needs: [prepare, test]
+    if: needs.prepare.outputs.build == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, os: ubuntu-latest, build: cp310-manylinux_x86_64 }
+          - { name: linux-arm64, os: ubuntu-26.04-arm, build: cp310-manylinux_aarch64 }
+          - { name: alpine-x64, os: ubuntu-latest, build: cp310-musllinux_x86_64 }
+          - { name: alpine-arm64, os: ubuntu-26.04-arm, build: cp310-musllinux_aarch64 }
+          - { name: windows-x64, os: windows-2022, build: cp310-win_amd64 }
+          - { name: windows-arm64, os: windows-11-arm, build: cp310-win_arm64 }
+          - { name: macos-arm64, os: macos-latest, build: cp310-macosx_arm64 }
+          - { name: macos-x64, os: macos-15-intel, build: cp310-macosx_x86_64 }
+    defaults:
+      run:
+        shell: bash
+    env:
+      CIBW_BUILD: ${{ matrix.build }}
+      CIBW_ENVIRONMENT_LINUX: >-
+        CARGO_HOME=/host/home/runner/.cache/aiomt-cargo
+        PATH=/host/home/runner/.cache/aiomt-cargo/bin:$PATH
+      CIBW_ENVIRONMENT_MACOS: MACOSX_DEPLOYMENT_TARGET=11.0
+      # Every wheel has to translate real text on its own platform
+      CIBW_TEST_ENVIRONMENT: AIOMT_TEST_DOWNLOAD=1
+      CIBW_TEST_ENVIRONMENT_LINUX: AIOMT_TEST_DOWNLOAD=1 XDG_CACHE_HOME=/host/home/runner/.cache
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.USING_PYTHON_VERSION }}
+      - name: Install cibuildwheel
+        run: python -m pip install --upgrade pip "cibuildwheel[uv]==4.4.0"
+      - name: Install Rust
+        if: runner.os != 'Linux'
+        run: bash .github/workflows/install-rust.sh
+      - name: Cache dependencies
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/aiomt-cargo
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-${{ matrix.name }}-${{ hashFiles('aiomt/rust/Cargo.lock', 'aiomt/rust/rust-toolchain.toml') }}
+      - name: Cache the test model
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/aiomt
+            ~/Library/Caches/aiomt
+            ~/AppData/Local/aiomt/Cache
+          key: models-${{ matrix.name }}-${{ hashFiles('aiomt/_catalog.json') }}
+      - name: Build and test the wheel
+        run: python -m cibuildwheel . --output-dir wheelhouse
+      - name: Test on the newest Python
+        if: ${{ !startsWith(matrix.name, 'alpine') }}
+        env:
+          AIOMT_TEST_DOWNLOAD: "1"
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then sudo chown -R "$USER" ~/.cache/aiomt; fi
+          python -m pip install --group test wheelhouse/*.whl
+          pytest -q tests
+      - name: Measure the speed
+        if: ${{ !startsWith(matrix.name, 'alpine') }}
+        working-directory: tests # The checkout has a folder with the name of the package
+        run: |
+          {
+            echo "### ${{ matrix.name }}"
+            echo
+            python -m aiomt.bench --markdown
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: wheels-${{ matrix.name }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  sdist:
+    needs: [prepare, test]
+    if: needs.prepare.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.USING_PYTHON_VERSION }}
+      - name: Build the source archive
+        run: |
+          bash .github/workflows/install-rust.sh
+          python -m pip install "maturin>=1.10,<2"
+          maturin sdist --out dist
+      - uses: actions/upload-artifact@v6
+        with:
+          name: wheels-sdist
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: [prepare, build, sdist]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/aiomt/
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: wheels-*
+          merge-multiple: true
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  release:
+    needs: [prepare, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.prepare.outputs.release_tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Tag the published commit
+        run: |
+          if ! git ls-remote --exit-code origin "refs/tags/$TAG"; then
+            git tag "$TAG" "$GITHUB_SHA"
+            git push origin "refs/tags/$TAG"
+          fi
+      - name: Draft the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease || 'false' }}
+        run: |
+          bash .github/workflows/release-notes.sh "$TAG" > notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+          gh release create "$TAG" --draft --verify-tag --title "${TAG#v}" --notes-file notes.md --prerelease="$PRERELEASE"
+
+  docs:
+    needs: release
+    permissions:
+      contents: read
+      deployments: write
+    uses: ./.github/workflows/docs.yml
+    secrets: inherit
