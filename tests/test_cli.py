@@ -74,6 +74,25 @@ def test_errors_are_one_line(tmp_path: Path, capsys: pytest.CaptureFixture[str])
         assert err.count("\n") == 1
 
 
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["en", "xx", "--html", "Good", "morning"],
+        ["en", "xx", "Good", "--html", "morning"],
+        ["--html", "en", "xx", "Good morning"],
+        ["en", "xx", "--", "-5 degrees"],
+        ["bench", "--runs", "1", "en", "xx"],
+        ["speech", "en", "--beam", "1", "xx", "talk.mp4"],
+    ],
+)
+def test_options_in_any_place(args: list[str], capsys: pytest.CaptureFixture[str]) -> None:
+    """The unknown language is the error, and not the order of the arguments."""
+    if args[0] == "speech":
+        pytest.importorskip("aioasr")
+    assert main(args) == 1
+    assert "unknown language 'xx'" in capsys.readouterr().err
+
+
 def test_speech_without_aioasr(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

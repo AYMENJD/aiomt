@@ -249,7 +249,8 @@ def main(
     form = parser.add_mutually_exclusive_group()
     form.add_argument("--json", action="store_true")
     form.add_argument("--markdown", action="store_true")
-    args = parser.parse_args(argv)
+    # Older Pythons need this to accept the languages after an option
+    args = parser.parse_intermixed_args(argv)
     if args.runs < 1:
         parser.error("--runs must be positive")
     text = args.text.read_text(encoding="utf-8") if args.text else None

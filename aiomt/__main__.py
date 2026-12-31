@@ -171,7 +171,8 @@ def _text(argv: Sequence[str]) -> int:
     parser.add_argument("--html", action="store_true", help="the text is HTML, such as Telegram's")
     _translation_options(parser)
     parser.add_argument("--version", action="version", version=f"aiomt {version('aiomt')}")
-    args = parser.parse_args(argv)
+    # Older Pythons need this to accept a text after an option
+    args = parser.parse_intermixed_args(argv)
     if args.text and args.input:
         parser.error("pass a text or --input, not both")
     if args.output and not args.text and not args.input and sys.stdin.isatty():
