@@ -303,7 +303,7 @@ def _get(
         raise ModelNotCachedError(f"{what} is missing from {root} and downloads are turned off")
     if missing:
         size = sum(_PACKS[name][1] for name in missing)
-        # A warning, because Python shows nothing below that unless a program asks for it, and a
+        # Warnings, because Python shows nothing below that unless a program asks for it, and a
         # first run that waits in silence looks broken
         _log.warning("Downloading %s (%.1f MB) to %s, only this once", what, size / 1e6, root)
         began = time.monotonic()
@@ -313,7 +313,7 @@ def _get(
                 _prepare(root, name, stop, report)
         except (OSError, ImportError, ValueError) as error:
             raise ModelError(f"cannot prepare {what}: {error}") from error
-        _log.info("Downloaded %s in %.1f s", what, time.monotonic() - began)
+        _log.warning("Downloaded %s in %.1f s", what, time.monotonic() - began)
     return list(paths.values())
 
 

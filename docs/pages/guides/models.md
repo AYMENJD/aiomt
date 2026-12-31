@@ -44,7 +44,23 @@ cache = mt.ModelCache(on_progress=show)
 translator = mt.open("en", "ar", cache=cache)
 ```
 
-Without it, a download writes one line to the logger `aiomt`.
+The logger `aiomt` also writes when a download starts and when it is complete. You see that without any setup:
+
+```text
+Downloading the shared model (25.4 MB) to /home/me/.cache/aiomt, only this once
+Downloaded the shared model in 4.1 s
+```
+
+Each language has its own two lines, and they all download at the same time.
+
+## Know when it is ready
+
+You do not have to count these lines. Inside `async with`, everything is downloaded and loaded:
+
+```python
+async with mt.open("en", "ar") as translator:
+    print("Ready")
+```
 
 ## Where they are kept
 

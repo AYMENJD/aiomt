@@ -256,6 +256,17 @@ def test_download_continues(server: Server, tmp_path: Path, ranges: bool) -> Non
     assert server.requests[1] == ("core", "bytes=20-")
 
 
+def test_download_says_when_it_is_complete(
+    server: Server, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    cache = aiomt.ModelCache(tmp_path)
+    for _ in range(2):  # Only the first one has something to say
+        asyncio.run(cache.download("en"))
+    # Python shows warnings without any setup
+    said = [record.message for record in caplog.records if record.levelname == "WARNING"]
+    assert [message.split()[0] for message in said] == ["Downloading", "Downloaded"] * 2
+
+
 def test_download_continues_in_the_next_run(server: Server, tmp_path: Path) -> None:
     cache = aiomt.ModelCache(tmp_path)
     server.cuts = [20, *(URLError("no route") for _ in range(20))]
